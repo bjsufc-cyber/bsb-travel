@@ -573,7 +573,8 @@ function docsHTML() {
     <p class="hint">PDFs or photos from the Files app. They stay on this phone only, are never synced, and open offline. iCloud Drive stays the master copy.</p>` +
     (docRows.length ? groups.map((g) => {
       const rows = docRows.filter((r) => r.group === g).sort((a, b) => a.name.localeCompare(b.name));
-      return rows.length ? `<h3>${esc(g)}</h3><ul class="list">${rows.map((r) => `<li class="row doc" data-doc="${r.id}">${docIcon(r)}<div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${D.fmtSize(r.size || 0)} · added ${new Date(r.added).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div></div><button class="pencil" data-docedit="${r.id}" aria-label="Rename or delete">✎</button></li>`).join('')}</ul>` : '';
+      const shut = (ui.docShut || []).includes(g);
+      return rows.length ? `<h3><button class="dgroup" data-dgroup="${esc(g)}" aria-expanded="${!shut}">${esc(g)}<span class="dcount">${rows.length}</span><span class="chev" aria-hidden="true">›</span></button></h3><ul class="list"${shut ? ' hidden' : ''}>${rows.map((r) => `<li class="row doc" data-doc="${r.id}">${docIcon(r)}<div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${D.fmtSize(r.size || 0)} · added ${new Date(r.added).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div></div><button class="pencil" data-docedit="${r.id}" aria-label="Rename or delete">✎</button></li>`).join('')}</ul>` : '';
     }).join('') : '<div class="blank"><b>No documents on this phone yet</b>Add the e-visas, insurance schedule, bookings and passport pages.</div>') +
     (docRows.length ? `<p class="count">${docRows.length} document${docRows.length === 1 ? '' : 's'} · ${D.fmtSize(total)} on this phone${docKept ? ' · kept safe from clean-ups' : ''}</p>` : '');
 }
@@ -725,7 +726,7 @@ function renderMore() {
       <button class="btn small ghost" id="setclaude">${S.cfg.claude ? 'Replace key' : 'Add key'}</button>${S.cfg.claude ? ' <button class="btn small ghost" id="delclaude">Remove</button>' : ''}</div>
       <div class="card"><b>Appearance</b><div class="themes">${THEMES.map(([k, l, bg]) => `<button data-theme="${k}" class="${(document.documentElement.dataset.theme || 'night') === k ? 'on' : ''}"><i style="background:${bg}"></i>${l}</button>`).join('')}</div></div>
       <div class="card"><b>This phone</b><p>Signing out removes the trip data and the saved documents from this phone only.</p><button class="btn small danger" id="signout">Sign out</button></div>
-      <img class="aboutlogo" src="icons/logo-180.png" alt=""><p class="count">BSB Travel · v25</p>`;
+      <img class="aboutlogo" src="icons/logo-180.png" alt=""><p class="count">BSB Travel · v26</p>`;
   }
   view.innerHTML = `<div class="seg">${seg.map(([k, l]) => `<button data-more="${k}" class="${ui.more === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`;
   view.querySelectorAll('[data-more]').forEach((b) => (b.onclick = () => { ui.more = b.dataset.more; saveUi(); render(); }));
@@ -825,7 +826,12 @@ function editRecord(r, isNew) {
 view.addEventListener('click', (e) => {
   const q = (a) => e.target.closest(`[${a}]`);
   let el;
-  if ((el = q('data-docedit'))) editDoc(el.dataset.docedit);
+  if ((el = q('data-dgroup'))) {
+    const g = el.dataset.dgroup, shut = new Set(ui.docShut || []);
+    shut.has(g) ? shut.delete(g) : shut.add(g); ui.docShut = [...shut]; saveUi();
+    const open = !shut.has(g); el.setAttribute('aria-expanded', open); el.closest('h3').nextElementSibling.hidden = !open;
+  }
+  else if ((el = q('data-docedit'))) editDoc(el.dataset.docedit);
   else if ((el = q('data-doc'))) openDoc(el.dataset.doc);
   else if ((el = q('data-tick'))) { const r = S.items[el.dataset.tick]; S.put({ ...r, done: !r.done }); }
   else if ((el = q('data-copy'))) copyText(el.dataset.copy);
