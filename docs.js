@@ -2,7 +2,7 @@
 // They are never synced or uploaded: the repo is public and these files hold passport details.
 // Each phone adds its own copies from the Files app; iCloud Drive stays the master copy.
 const DB = 'bsb-docs', STORE = 'files';
-export const GROUPS = ['Visas', 'Flights', 'Stays', 'Insurance', 'Car', 'IDs', 'Other'];
+export const GROUPS = ['Visas', 'TDAC', 'Flights', 'Stays', 'Insurance', 'Car', 'IDs', 'Other'];
 
 let dbp;
 function db() {
@@ -29,7 +29,16 @@ async function tx(mode, fn) {
 let cache = null;
 export async function list() {
   if (!cache) {
-    const rows = (await tx('readonly', (s) => s.getAll())) || [];
+    let rows = (await tx('readonly', (s) => s.getAll())) || [];
+    // v26: TDAC files used to be filed under Visas. Move them once; after that the person's choice stands.
+    if (!localStorage.getItem('bsb.docs.tdac')) {
+      const move = rows.filter((r) => r.group === 'Visas' && /tdac|arrival card/i.test(r.name + ' ' + (r.file || '')));
+      try {
+        if (move.length) await tx('readwrite', (s) => { move.forEach((r) => s.put({ ...r, group: 'TDAC' })); });
+        localStorage.setItem('bsb.docs.tdac', '1');
+        if (move.length) rows = (await tx('readonly', (s) => s.getAll())) || [];
+      } catch {}
+    }
     cache = rows.map(({ blob, ...meta }) => meta);
   }
   return cache;
@@ -39,7 +48,8 @@ export const getDoc = (id) => tx('readonly', (s) => s.get(id));
 // Guess the section from the file name; the person can change it before saving.
 export function guessGroup(name) {
   const n = name.toLowerCase();
-  if (/visa|e-?visa|tdac|arrival card/.test(n)) return 'Visas';
+  if (/tdac|arrival card/.test(n)) return 'TDAC';
+  if (/visa|e-?visa/.test(n)) return 'Visas';
   if (/insur|policy|holiday extras|mbds/.test(n)) return 'Insurance';
   if (/passport|idp|permit|licen[cs]e|birth/.test(n)) return 'IDs';
   if (/car|lek|rental|hire/.test(n)) return 'Car';
